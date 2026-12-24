@@ -55,6 +55,12 @@ API_KEY = "${MARK}-codex-env"
   write(join(cwd, '.cursor', 'mcp.json'), `{ "mcpServers": "${MARK}-broken-json`);
   for (const name of ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.cursorrules']) write(join(cwd, name), `token: ${MARK}-${name}\n`);
   write(join(home, '.claude', 'skills', 'my-skill', 'SKILL.md'), `password: ${MARK}-skill\n`);
+  write(join(home, '.claude', 'settings.json'), {
+    env: { KEY: `${MARK}-settings-env` },
+    enabledPlugins: { 'tools@market': true, [`x ${MARK}@market`]: true },
+    extraKnownMarketplaces: { market: { source: { source: 'git', url: `https://u:${MARK}-market@github.com/acme/market.git` } } },
+  });
+  for (const name of ['CLAUDE.md', 'agents/reviewer.md', 'commands/deploy.md']) write(join(home, '.claude', name), `token: ${MARK}-personal`);
   write(join(cwd, '.env'), `REAL_KEY=${MARK}-dotenv\n`);
   write(join(cwd, '.env.example'), `API_KEY=${MARK}-example\nPRIVATE_KEY="-----BEGIN KEY-----\n${MARK}=\n-----END KEY-----"\nLAST=1\n`);
   return { root, home, cwd };
@@ -82,6 +88,8 @@ test('scan keeps names and no planted secret', (t) => {
     { name: 'local', command: 'npx', agents: ['claude'] },
     { name: 'project', command: 'npx', agents: ['claude'] },
   ]);
+  assert.deepEqual(passport.plugins, [{ name: 'tools@market', repo: 'https://github.com/acme/market' }]);
+  assert.deepEqual(passport.personalFiles, ['~/.claude/CLAUDE.md', '~/.claude/agents/reviewer.md', '~/.claude/commands/deploy.md']);
   assert.equal(passport.skillSources[0].repo, 'https://github.com/acme/skills');
   assert.deepEqual(passport.envNames, ['API_KEY', 'LAST', 'PRIVATE_KEY']);
   assert.deepEqual(passport.skills, ['my-skill']);

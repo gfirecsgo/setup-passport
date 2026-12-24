@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir, arch, platform } from 'node:os';
 import { join } from 'node:path';
+import { scanPersonalFiles, scanPlugins } from './claude.mjs';
 import { scanSkills } from './skills.mjs';
 import { mcpServersFromToml } from './toml.mjs';
 
@@ -164,8 +165,10 @@ export function scan({ cwd = process.cwd(), home = homedir(), runner } = {}) {
     tools,
     skills: skillSources.map((skill) => skill.name),
     skillSources,
+    plugins: scanPlugins({ cwd, home }),
     mcpServers: scanMcpServers(cwd, home),
     instructionFiles: instructionFiles(cwd),
+    personalFiles: scanPersonalFiles(home),
     envNames,
     safety: {
       secretsIncluded: false,
@@ -203,14 +206,16 @@ export function compare(passport, current) {
   }
 
   const missingFrom = (before, now) => (before ?? []).filter((name) => !(now ?? []).includes(name));
-  const fileNames = (list) => (list ?? []).map((item) => item.name);
+  const names = (list) => (list ?? []).map((item) => item.name);
   return {
     installed,
     missing,
     different,
     missingSkills: missingFrom(passport.skills, current.skills),
+    missingPlugins: missingFrom(names(passport.plugins), names(current.plugins)),
     missingMcp: missingServers(passport.mcpServers ?? [], current.mcpServers ?? []),
-    missingInstructionFiles: missingFrom(fileNames(passport.instructionFiles), fileNames(current.instructionFiles)),
+    missingInstructionFiles: missingFrom(names(passport.instructionFiles), names(current.instructionFiles)),
+    missingPersonalFiles: missingFrom(passport.personalFiles, current.personalFiles),
     missingEnvNames: missingFrom(passport.envNames, current.envNames),
   };
 }
@@ -229,8 +234,8 @@ export function isPassport(value) {
   const named = (list) => list === undefined || (Array.isArray(list) && list.every((item) => typeof item?.name === 'string'));
   const strings = (list) => list === undefined || (Array.isArray(list) && list.every((item) => typeof item === 'string'));
   return Array.isArray(value?.tools)
-    && [value.tools, value.skillSources, value.mcpServers, value.instructionFiles].every(named)
-    && [value.skills, value.envNames].every(strings)
+    && [value.tools, value.skillSources, value.plugins, value.mcpServers, value.instructionFiles].every(named)
+    && [value.skills, value.personalFiles, value.envNames].every(strings)
     && (value.mcpServers ?? []).every((server) => strings(server.agents));
 }
 
@@ -239,6 +244,8 @@ export function toMarkdown(passport) {
   const missing = passport.tools.filter((tool) => !tool.found);
   const sources = new Map((passport.skillSources ?? []).map((skill) => [skill.name, skill.repo]));
   const files = passport.instructionFiles ?? [];
+  const plugins = passport.plugins ?? [];
+  const personal = passport.personalFiles ?? [];
   const lines = [
     '# SetupPassport',
     '',
@@ -257,6 +264,10 @@ export function toMarkdown(passport) {
     '',
     ...(passport.skills.length ? passport.skills.map((name) => `- ${name}${sources.get(name) ? ` (${sources.get(name)})` : ''}`) : ['- None found']),
     '',
+    '## Claude Code plugins',
+    '',
+    ...(plugins.length ? plugins.map((item) => `- ${item.name}${item.repo ? ` (${item.repo})` : ''}`) : ['- None found']),
+    '',
     '## MCP servers',
     '',
     ...(passport.mcpServers.length ? passport.mcpServers.map((item) => `- ${item.name}${item.command ? ` (${item.command})` : ''}${item.agents?.length ? `: ${item.agents.join(', ')}` : ''}`) : ['- None found']),
@@ -264,6 +275,10 @@ export function toMarkdown(passport) {
     '## Instruction files',
     '',
     ...(files.length ? files.map((file) => `- ${file.name}`) : ['- None found']),
+    '',
+    '## Personal Claude Code files (names only, copy them yourself)',
+    '',
+    ...(personal.length ? personal.map((name) => `- ${name}`) : ['- None found']),
     '',
     '## Environment variable names',
     '',

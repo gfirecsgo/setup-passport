@@ -4,7 +4,13 @@
 
 Formatou o PC? Recupere seu ambiente de desenvolvimento com IA sem guardar nenhuma senha ou chave.
 
-O SetupPassport cria um passaporte pequeno e legível do seu ambiente: ferramentas e versões, agentes de código, skills, nomes de servidores MCP, arquivos de instrução e nomes de variáveis de ambiente. Num PC novo, ele mostra o que falta e imprime os comandos de instalação para você revisar.
+![SetupPassport registrando um PC antigo e depois mostrando, no PC novo, o que falta e como recuperar](docs/demo.gif)
+
+A maioria das ferramentas desse tipo copia seus arquivos de configuração e depois tenta filtrar os segredos. O SetupPassport nunca copia esses arquivos. Ele anota o que você tinha e, no PC novo, mostra como recuperar cada item.
+
+Em troca, ele não traz de volta o conteúdo dos seus arquivos. Se você precisa disso, faça um backup deles à parte e use o passaporte como lista de conferência.
+
+O SetupPassport cria um passaporte pequeno e legível do seu ambiente: ferramentas e versões, agentes de código, skills, plugins do Claude Code, nomes de servidores MCP, arquivos de instrução e nomes de variáveis de ambiente. Num PC novo, ele mostra o que falta e imprime os comandos de instalação para você revisar.
 
 Ele nunca guarda senha, token, cookie, valor de variável de ambiente nem argumento de MCP.
 
@@ -27,9 +33,9 @@ npx setup-passport check setup-passport.json
 npx setup-passport restore setup-passport.json --dry-run
 ```
 
-O `check` mostra o que está instalado, o que falta e o que mudou de versão, incluindo skills, servidores MCP, arquivos de instrução e nomes de variáveis.
+O `check` mostra o que está instalado, o que falta e o que mudou de versão, incluindo skills, plugins, servidores MCP, arquivos de instrução, arquivos pessoais do Claude Code (`CLAUDE.md` global, subagentes e comandos, só os nomes) e nomes de variáveis.
 
-O `restore --dry-run` mostra o que fazer para cada item que falta: comandos de instalação das ferramentas, `git clone` das skills com repositório conhecido e a lista de servidores MCP para adicionar de novo. Ele não instala nada.
+O `restore --dry-run` mostra o que fazer para cada item que falta: comandos de instalação das ferramentas, `git clone` das skills com repositório conhecido, comandos `claude plugin` dos plugins e a lista de servidores MCP para adicionar de novo. Ele não instala nada.
 
 O `scan` nunca substitui um passaporte existente sem `--force`, então rodá-lo no PC novo não apaga a lista do antigo. Para guardar os dois, use `--out outro-nome.json`.
 
@@ -40,11 +46,11 @@ O `scan` nunca substitui um passaporte existente sem `--force`, então rodá-lo 
 - Sem valores secretos
 - Sem valores de `.env`
 - Sem argumentos ou valores de ambiente de MCP
-- Endereço do repositório das skills sem usuário, senha, token nem parâmetros
+- Endereço do repositório das skills e dos plugins sem usuário, senha, token nem parâmetros
 - Sem instalação automática
 - Sem conta, telemetria ou envio para nuvem
 
-Os nomes são gravados como estão. Um segredo usado como nome de skill, servidor MCP ou variável apareceria no passaporte. Os arquivos são pequenos e legíveis, então dê uma olhada antes de compartilhar.
+Os nomes são gravados como estão. Um segredo usado como nome de skill, plugin, arquivo, servidor MCP ou variável apareceria no passaporte. Os arquivos são pequenos e legíveis, então dê uma olhada antes de compartilhar.
 
 ## Licença
 

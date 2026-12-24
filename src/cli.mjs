@@ -65,7 +65,7 @@ if (command === 'scan') {
   writeFileSync(md, toMarkdown(passport));
   console.log(`Created ${out} and ${md}`);
   console.log(`Tools found: ${passport.tools.filter((tool) => tool.found).length}/${passport.tools.length}`);
-  console.log(`Skills: ${passport.skills.length} | MCP servers: ${passport.mcpServers.length} | Env names: ${passport.envNames.length}`);
+  console.log(`Skills: ${passport.skills.length} | Plugins: ${passport.plugins.length} | MCP servers: ${passport.mcpServers.length} | Env names: ${passport.envNames.length}`);
 } else if (command === 'check') {
   if (!arg) { console.error('Missing passport file.'); process.exit(2); }
   const passport = readPassport(arg);
@@ -74,8 +74,10 @@ if (command === 'scan') {
   console.log('Missing:', list(result.missing));
   console.log('Different versions:', list(result.different.map((item) => `${item.name} (${item.before} -> ${item.now})`)));
   console.log('Missing skills:', list(result.missingSkills));
+  console.log('Missing Claude Code plugins:', list(result.missingPlugins));
   console.log('Missing MCP servers:', result.missingMcp.map(mcpLabel).join(', ') || 'none');
   console.log('Missing instruction files in this folder:', list(result.missingInstructionFiles));
+  console.log('Missing personal Claude Code files:', list(result.missingPersonalFiles));
   console.log('Missing names in .env.example:', list(result.missingEnvNames));
 } else if (command === 'restore') {
   if (!arg) { console.error('Missing passport file.'); process.exit(2); }

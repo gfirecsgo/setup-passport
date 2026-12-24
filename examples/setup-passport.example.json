@@ -1,6 +1,6 @@
 {
   "schema": "setup-passport/v1",
-  "generatedAt": "2026-12-24T11:38:09.126Z",
+  "generatedAt": "2026-12-24T12:18:33.710Z",
   "system": {
     "platform": "linux",
     "arch": "x64"
@@ -9,7 +9,7 @@
     {
       "name": "git",
       "found": true,
-      "version": "2.43.0"
+      "version": "2.51.0"
     },
     {
       "name": "node",
@@ -19,17 +19,17 @@
     {
       "name": "npm",
       "found": true,
-      "version": "10.9.9"
+      "version": "11.6.0"
     },
     {
       "name": "python3",
-      "found": true,
-      "version": "3.13.18"
+      "found": false,
+      "version": null
     },
     {
       "name": "python",
-      "found": true,
-      "version": "3.13.18"
+      "found": false,
+      "version": null
     },
     {
       "name": "py",
@@ -38,13 +38,13 @@
     },
     {
       "name": "docker",
-      "found": true,
-      "version": "29.10.2"
+      "found": false,
+      "version": null
     },
     {
       "name": "gh",
-      "found": true,
-      "version": "2.89.0"
+      "found": false,
+      "version": null
     },
     {
       "name": "code",
@@ -59,12 +59,12 @@
     {
       "name": "claude",
       "found": true,
-      "version": "2.1.358"
+      "version": "2.1.356"
     },
     {
       "name": "codex",
-      "found": false,
-      "version": null
+      "found": true,
+      "version": "0.180.0"
     },
     {
       "name": "agy",
@@ -78,21 +78,20 @@
     }
   ],
   "skills": [
-    "my-notes",
     "pdf"
   ],
   "skillSources": [
-    {
-      "name": "my-notes",
-      "folder": "~/.claude/skills",
-      "repo": null,
-      "path": null
-    },
     {
       "name": "pdf",
       "folder": "~/.claude/skills",
       "repo": "https://github.com/acme/skills",
       "path": "skills/pdf"
+    }
+  ],
+  "plugins": [
+    {
+      "name": "formatter@acme-tools",
+      "repo": "https://github.com/acme/claude-plugins"
     }
   ],
   "mcpServers": [
@@ -116,15 +115,14 @@
     {
       "name": "AGENTS.md",
       "bytes": 2
-    },
-    {
-      "name": "CLAUDE.md",
-      "bytes": 2
     }
   ],
+  "personalFiles": [
+    "~/.claude/CLAUDE.md",
+    "~/.claude/agents/reviewer.md"
+  ],
   "envNames": [
-    "API_KEY",
-    "DATABASE_URL"
+    "API_KEY"
   ],
   "safety": {
     "secretsIncluded": false,

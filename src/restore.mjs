@@ -1,4 +1,5 @@
 import { platform } from 'node:os';
+import { parsePluginId } from './claude.mjs';
 import { compare } from './core.mjs';
 import { cleanRepoPath, cleanRepoUrl } from './skills.mjs';
 
@@ -56,6 +57,23 @@ function skillLines(skills, sources) {
   return [...[...byRepo].flatMap(([repo, copies]) => [`git clone ${repo}`, ...copies]), ...unknown];
 }
 
+function pluginLines(ids, plugins) {
+  const add = new Set();
+  const install = [];
+  for (const id of ids) {
+    if (!parsePluginId(id)) {
+      install.push(`# ${printable(id)}: install it again from /plugin in Claude Code`);
+      continue;
+    }
+    // Cleaned again here because the passport file may have been edited.
+    const repo = cleanRepoUrl(plugins.find((item) => item.name === id)?.repo);
+    if (repo) add.add(`claude plugin marketplace add ${repo}${repo.startsWith('https://github.com/') ? '' : '.git'}`);
+    else install.push(`# the address of ${parsePluginId(id).marketplace} was not recorded. Add that marketplace first`);
+    install.push(`claude plugin install ${id}`);
+  }
+  return [...add, ...install];
+}
+
 function section(title, lines) {
   return lines.length ? [`## ${title}`, '', ...lines, ''] : [];
 }
@@ -65,10 +83,12 @@ export function restoreText(passport, current, targetPlatform = platform()) {
   const lines = [
     ...section('Tools', restoreCommands(passport, current, targetPlatform).flatMap((item) => [`# ${item.name}`, item.command])),
     ...section('Skills', skillLines(result.missingSkills, passport.skillSources ?? [])),
+    ...section('Claude Code plugins', pluginLines(result.missingPlugins, passport.plugins ?? [])),
     ...section('MCP servers (add them again with your own keys, which were never recorded)', result.missingMcp.map((item) => (
       `# ${mcpLabel(item)}${item.command ? `, ran with ${printable(item.command)}` : ''}`
     ))),
     ...section('Instruction files missing from this folder', result.missingInstructionFiles.map((name) => `# ${printable(name)}`)),
+    ...section('Personal Claude Code files (copy them back from your own backup)', result.missingPersonalFiles.map((name) => `# ${printable(name)}`)),
     ...section('Variable names missing from .env.example in this folder', result.missingEnvNames.map((name) => `# ${printable(name)}`)),
   ];
   if (!lines.length) lines.push('Nothing missing. Your setup is back.', '');

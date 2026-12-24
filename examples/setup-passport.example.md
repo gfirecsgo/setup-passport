@@ -1,32 +1,35 @@
 # SetupPassport
 
-Generated: 2026-12-24T11:38:09.126Z
+Generated: 2026-12-24T12:18:33.710Z
 System: linux x64
 
 ## Tools found
 
-- git: 2.43.0
+- git: 2.51.0
 - node: 22.24.0
-- npm: 10.9.9
-- python3: 3.13.18
-- python: 3.13.18
-- docker: 29.10.2
-- gh: 2.89.0
-- claude: 2.1.358
+- npm: 11.6.0
+- claude: 2.1.356
+- codex: 0.180.0
 
 ## Tools not found
 
+- python3
+- python
 - py
+- docker
+- gh
 - code
 - cursor
-- codex
 - agy
 - blender
 
 ## Skills
 
-- my-notes
 - pdf (https://github.com/acme/skills)
+
+## Claude Code plugins
+
+- formatter@acme-tools (https://github.com/acme/claude-plugins)
 
 ## MCP servers
 
@@ -36,12 +39,15 @@ System: linux x64
 ## Instruction files
 
 - AGENTS.md
-- CLAUDE.md
+
+## Personal Claude Code files (names only, copy them yourself)
+
+- ~/.claude/CLAUDE.md
+- ~/.claude/agents/reviewer.md
 
 ## Environment variable names
 
 - API_KEY
-- DATABASE_URL
 
 ## Safety
 

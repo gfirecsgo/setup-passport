@@ -97,11 +97,13 @@ test('names and sources from an edited passport cannot add a command line', () =
       { name: 'c', folder: evil, repo: 'https://github.com/a/c', path: evil },
     ],
     mcpServers: [{ name: evil, command: evil, agents: [evil] }],
+    plugins: [{ name: evil }, { name: 'a@b;curl evil.test' }, { name: 'ok@market', repo: 'https://x.test/$(curl evil.test)/b' }],
+    personalFiles: [evil],
     instructionFiles: [{ name: evil }],
     envNames: [evil],
   }), passport());
   assert.doesNotMatch(text, /^curl evil/m);
-  assert.doesNotMatch(text, /^git clone.*evil/m);
+  assert.doesNotMatch(text, /^(?:git|claude) .*evil/m);
   assert.match(text, /^git clone https:\/\/github\.com\/a\/c$/m);
 });
 
@@ -142,6 +144,35 @@ test('scan finds the origin of a skill in its Git repository, only if the skill 
     { name: 'tracked', folder: '~/.claude/skills', repo: 'https://github.com/acme/skills', path: 'tracked' },
     { name: 'untracked', folder: '~/.claude/skills', repo: null, path: null },
   ]);
+});
+
+test('scan finds enabled plugins and personal files of Claude Code', (t) => {
+  const root = tempDir(t);
+  const home = join(root, 'home');
+  const cwd = join(root, 'project');
+  const github = (repo) => ({ source: { source: 'github', repo } });
+  write(join(home, '.claude', 'settings.json'), JSON.stringify({
+    enabledPlugins: { 'a@one': true, 'b@two': true, 'c@local': true, 'off@one': false, 'project-off@one': true, 'd@synced': true, 'e@skills-dir': true },
+    extraKnownMarketplaces: { one: github('acme/one'), local: { source: { source: 'directory', path: '/home/me/private' } } },
+  }));
+  write(join(home, '.claude', 'plugins', 'known_marketplaces.json'), JSON.stringify({ two: github('acme/two') }));
+  write(join(cwd, '.claude', 'settings.local.json'), JSON.stringify({ enabledPlugins: { 'project-off@one': false } }));
+  write(join(home, '.claude', 'commands', 'git', 'ship.md'), 'x');
+  write(join(home, '.claude', 'agents', 'notes.txt'), 'x');
+
+  const { plugins, personalFiles } = scan({ home, cwd });
+  assert.deepEqual(plugins, [
+    { name: 'a@one', repo: 'https://github.com/acme/one' },
+    { name: 'b@two', repo: 'https://github.com/acme/two' },
+    { name: 'c@local', repo: null },
+  ]);
+  assert.deepEqual(personalFiles, ['~/.claude/commands/git/ship.md']);
+
+  const text = restoreText(passport({ plugins, personalFiles }), passport());
+  assert.match(text, /^claude plugin marketplace add https:\/\/github\.com\/acme\/one$/m);
+  assert.match(text, /^claude plugin install a@one$/m);
+  assert.match(text, /^# the address of local was not recorded.*\nclaude plugin install c@local$/m);
+  assert.match(text, /^# ~\/\.claude\/commands\/git\/ship\.md$/m);
 });
 
 test('codex config gives server names and commands only', () => {
