@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir, arch, platform } from 'node:os';
-import { basename, join, relative } from 'node:path';
+import { join } from 'node:path';
 
 export const TOOLS = [
   ['git', ['--version']],
@@ -28,8 +28,15 @@ const INSTALL_HINTS = {
   code: { win32: 'winget install --id Microsoft.VisualStudioCode -e', darwin: 'brew install --cask visual-studio-code', linux: 'Install VS Code from code.visualstudio.com' },
 };
 
+const VERSION = /(?:^|\s)v?(\d{1,4}(?:\.\d{1,5}){1,3}(?:\.windows\.\d+|-(?:alpha|beta|rc|canary|nightly|preview)(?:\.\d+)*)?)(?=$|[\s,()+.-])/;
+
+function firstLine(text) {
+  return String(text || '').split(/\r?\n/)[0].trim();
+}
+
+// Tools can print anything, including credentials, so only the number is kept.
 export function cleanVersion(text) {
-  return String(text || '').split(/\r?\n/)[0].trim().slice(0, 120);
+  return firstLine(text).match(VERSION)?.[1] ?? null;
 }
 
 export function detectTool(name, args, runner = execFileSync, targetPlatform = platform()) {
@@ -50,8 +57,8 @@ export function detectTool(name, args, runner = execFileSync, targetPlatform = p
           });
       return { name, found: true, version: cleanVersion(out) };
     } catch (error) {
-      const out = cleanVersion(error?.stdout || error?.stderr || '');
-      if (out && /version|\d+\.\d+/i.test(out)) return { name, found: true, version: out };
+      const out = firstLine(error?.stdout || error?.stderr);
+      if (/version|\d+\.\d+/i.test(out)) return { name, found: true, version: cleanVersion(out) };
     }
   }
   return { name, found: false, version: null };
@@ -59,18 +66,44 @@ export function detectTool(name, args, runner = execFileSync, targetPlatform = p
 
 export function envNamesFromText(text) {
   const names = new Set();
+  // While set, we are inside a multi-line value, where "ABC=" is data and not a name.
+  let valueEnd = null;
   for (const line of String(text).split(/\r?\n/)) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=/);
-    if (match) names.add(match[1]);
+    if (valueEnd) {
+      if (valueEnd.test(line)) valueEnd = null;
+      continue;
+    }
+    const match = line.match(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=\s*(.*)$/);
+    if (!match) continue;
+    names.add(match[1]);
+    valueEnd = multiLineValueEnd(match[2]);
   }
   return [...names].sort();
+}
+
+const CLOSING_QUOTE = { '"': /^(?:[^"\\]|\\.)*"/, "'": /'/, '`': /`/ };
+
+function multiLineValueEnd(value) {
+  const closing = CLOSING_QUOTE[value[0]];
+  if (closing) return closing.test(value.slice(1)) ? null : closing;
+  return /-----BEGIN /.test(value) && !/-----END /.test(value) ? /-----END / : null;
+}
+
+// Some configs put the arguments, or even credentials, in the command string.
+// Keep the program name only, or nothing when the program is not clear.
+function commandName(command) {
+  if (typeof command !== 'string') return null;
+  const isPathWithSpaces = /\s/.test(command) && existsSync(command);
+  const program = isPathWithSpaces ? command : command.trim().split(/\s+/)[0];
+  if (!isPathWithSpaces && !/^(?:[A-Za-z]:)?[\w.@+~${}%\\/-]+$/.test(program)) return null;
+  return program.split(/[\\/]/).pop() || null;
 }
 
 export function mcpServersFromConfig(config) {
   const servers = config?.mcpServers || config?.mcp_servers || {};
   return Object.entries(servers).sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => ({
     name,
-    command: value?.command ? basename(String(value.command)) : null,
+    command: commandName(value?.command),
   }));
 }
 
@@ -150,8 +183,11 @@ export function compare(passport, current) {
   const different = [];
   for (const tool of passport.tools.filter((item) => item.found)) {
     const now = currentTools.get(tool.name);
+    // Older passports saved the whole output line, so clean both sides.
+    const before = cleanVersion(tool.version);
+    const nowVersion = cleanVersion(now?.version);
     if (!now?.found) missing.push(tool.name);
-    else if (tool.version && now.version && tool.version !== now.version) different.push({ name: tool.name, before: tool.version, now: now.version });
+    else if (before && nowVersion && before !== nowVersion) different.push({ name: tool.name, before, now: nowVersion });
     else installed.push(tool.name);
   }
   const missingSkills = passport.skills.filter((name) => !current.skills.includes(name));

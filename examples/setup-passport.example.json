@@ -9,12 +9,12 @@
     {
       "name": "git",
       "found": true,
-      "version": "git version 2.43.0"
+      "version": "2.43.0"
     },
     {
       "name": "node",
       "found": true,
-      "version": "v24.22.1"
+      "version": "24.22.1"
     },
     {
       "name": "npm",
@@ -24,7 +24,7 @@
     {
       "name": "python3",
       "found": true,
-      "version": "Python 3.12.3"
+      "version": "3.12.3"
     },
     {
       "name": "python",
@@ -44,7 +44,7 @@
     {
       "name": "gh",
       "found": true,
-      "version": "gh version 2.102.0 (2026-09-30)"
+      "version": "2.102.0"
     },
     {
       "name": "code",
@@ -64,7 +64,7 @@
     {
       "name": "codex",
       "found": true,
-      "version": "codex-cli 0.164.0-alpha.9"
+      "version": "0.164.0-alpha.9"
     },
     {
       "name": "agy",

@@ -12,6 +12,17 @@ function option(name, fallback) {
   return index >= 0 && rest[index + 1] ? rest[index + 1] : fallback;
 }
 
+function readPassport(path) {
+  const text = readFileSync(path, 'utf8');
+  try {
+    return JSON.parse(text);
+  } catch {
+    // The parser error quotes the file, which may hold secrets if the wrong file was given.
+    console.error(`${path} is not valid JSON. Its content is not shown, in case it holds secrets.`);
+    process.exit(1);
+  }
+}
+
 function help() {
   console.log(`SetupPassport
 
@@ -34,7 +45,7 @@ if (command === 'scan') {
   console.log(`Skills: ${passport.skills.length} | MCP servers: ${passport.mcpServers.length} | Env names: ${passport.envNames.length}`);
 } else if (command === 'check') {
   if (!arg) { console.error('Missing passport file.'); process.exit(2); }
-  const passport = JSON.parse(readFileSync(arg, 'utf8'));
+  const passport = readPassport(arg);
   const result = compare(passport, scan());
   console.log('Installed:', result.installed.join(', ') || 'none');
   console.log('Missing:', result.missing.join(', ') || 'none');
@@ -47,7 +58,7 @@ if (command === 'scan') {
     console.error('Prototype safety: restore only runs with --dry-run. It prints commands and installs nothing.');
     process.exit(2);
   }
-  const passport = JSON.parse(readFileSync(arg, 'utf8'));
+  const passport = readPassport(arg);
   const commands = restoreCommands(passport, scan());
   if (!commands.length) console.log('Nothing missing. Your setup is back.');
   for (const item of commands) console.log(`# ${item.name}\n${item.command}\n`);

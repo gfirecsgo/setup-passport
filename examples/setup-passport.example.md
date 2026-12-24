@@ -5,12 +5,12 @@ System: linux x64
 
 ## Tools found
 
-- git: git version 2.43.0
-- node: v24.22.1
+- git: 2.43.0
+- node: 24.22.1
 - npm: 10.9.4
-- python3: Python 3.12.3
-- gh: gh version 2.102.0 (2026-09-30)
-- codex: codex-cli 0.164.0-alpha.9
+- python3: 3.12.3
+- gh: 2.102.0
+- codex: 0.164.0-alpha.9
 
 ## Tools not found
 
