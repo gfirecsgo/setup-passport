@@ -1,0 +1,8 @@
+node_modules/
+setup-passport.json
+setup-passport.md
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
