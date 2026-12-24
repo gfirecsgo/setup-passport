@@ -1,0 +1,90 @@
+{
+  "schema": "setup-passport/v1",
+  "generatedAt": "2026-12-24T10:20:34.271Z",
+  "system": {
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "tools": [
+    {
+      "name": "git",
+      "found": true,
+      "version": "git version 2.43.0"
+    },
+    {
+      "name": "node",
+      "found": true,
+      "version": "v24.22.1"
+    },
+    {
+      "name": "npm",
+      "found": true,
+      "version": "10.9.4"
+    },
+    {
+      "name": "python3",
+      "found": true,
+      "version": "Python 3.12.3"
+    },
+    {
+      "name": "python",
+      "found": false,
+      "version": null
+    },
+    {
+      "name": "py",
+      "found": false,
+      "version": null
+    },
+    {
+      "name": "docker",
+      "found": false,
+      "version": null
+    },
+    {
+      "name": "gh",
+      "found": true,
+      "version": "gh version 2.102.0 (2026-09-30)"
+    },
+    {
+      "name": "code",
+      "found": false,
+      "version": null
+    },
+    {
+      "name": "cursor",
+      "found": false,
+      "version": null
+    },
+    {
+      "name": "claude",
+      "found": false,
+      "version": null
+    },
+    {
+      "name": "codex",
+      "found": true,
+      "version": "codex-cli 0.164.0-alpha.9"
+    },
+    {
+      "name": "agy",
+      "found": false,
+      "version": null
+    },
+    {
+      "name": "blender",
+      "found": false,
+      "version": null
+    }
+  ],
+  "skills": [],
+  "mcpServers": [],
+  "instructionFiles": [],
+  "envNames": [],
+  "safety": {
+    "secretsIncluded": false,
+    "envValuesIncluded": false,
+    "mcpArgumentsIncluded": false,
+    "networkUsed": false
+  }
+}
