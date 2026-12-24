@@ -27,23 +27,27 @@ This creates:
 - `setup-passport.json`
 - `setup-passport.md`
 
-On the new machine:
+Keep both files somewhere outside the PC, such as a private repository or a USB drive.
+
+On the new machine, install Node.js first (`winget install --id OpenJS.NodeJS.LTS -e` on Windows, `brew install node` on macOS, or [nodejs.org](https://nodejs.org)). Then, from your project folder:
 
 ```bash
 npx setup-passport check setup-passport.json
 npx setup-passport restore setup-passport.json --dry-run
 ```
 
-`check` shows installed tools, missing tools, different versions, missing skills, and missing MCP servers.
+`check` shows installed tools, missing tools, different versions, and missing skills, MCP servers, instruction files, and variable names.
 
-`restore --dry-run` only prints suggested install commands. It installs nothing.
+`restore --dry-run` prints what to do for each missing item: install commands for tools, `git clone` for skills whose repository is known, and a list of the MCP servers to add again. It installs nothing.
+
+`scan` never replaces an existing passport unless you add `--force`, so running it on the new machine cannot erase the list of your old setup. Use `--out another-name.json` to keep both.
 
 ## What it records
 
 - Operating system and architecture
 - Tool names and versions, including Git, Node.js, npm, Python, Docker, GitHub CLI, VS Code, Cursor, Claude Code, Codex, Antigravity, and Blender when found
-- Skill folder names
-- MCP server names and command names only
+- Skill folder names, where they were installed, and the address of the Git repository they came from, without user, password, token, or URL parameters
+- MCP server names, command names, and which agent uses them (Claude Code, Cursor, or Codex), including servers Claude Code keeps per project
 - Instruction file names and sizes, such as `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md`
 - Environment variable names from `.env.example`
 
@@ -56,6 +60,8 @@ npx setup-passport restore setup-passport.json --dry-run
 - No MCP arguments or environment values
 - No automatic installation
 - No account, telemetry, or cloud upload
+
+Names are recorded as they are. If you used a secret as the name of a skill, an MCP server, or a variable, it would appear in the passport. The files are small and readable, so take a look before you share them.
 
 ## Status
 

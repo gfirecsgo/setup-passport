@@ -1,6 +1,6 @@
 {
   "schema": "setup-passport/v1",
-  "generatedAt": "2026-12-24T10:20:34.271Z",
+  "generatedAt": "2026-12-24T11:38:09.126Z",
   "system": {
     "platform": "linux",
     "arch": "x64"
@@ -14,22 +14,22 @@
     {
       "name": "node",
       "found": true,
-      "version": "24.22.1"
+      "version": "22.24.0"
     },
     {
       "name": "npm",
       "found": true,
-      "version": "10.9.4"
+      "version": "10.9.9"
     },
     {
       "name": "python3",
       "found": true,
-      "version": "3.12.3"
+      "version": "3.13.18"
     },
     {
       "name": "python",
-      "found": false,
-      "version": null
+      "found": true,
+      "version": "3.13.18"
     },
     {
       "name": "py",
@@ -38,13 +38,13 @@
     },
     {
       "name": "docker",
-      "found": false,
-      "version": null
+      "found": true,
+      "version": "29.10.2"
     },
     {
       "name": "gh",
       "found": true,
-      "version": "2.102.0"
+      "version": "2.89.0"
     },
     {
       "name": "code",
@@ -58,13 +58,13 @@
     },
     {
       "name": "claude",
-      "found": false,
-      "version": null
+      "found": true,
+      "version": "2.1.358"
     },
     {
       "name": "codex",
-      "found": true,
-      "version": "0.164.0-alpha.9"
+      "found": false,
+      "version": null
     },
     {
       "name": "agy",
@@ -77,10 +77,55 @@
       "version": null
     }
   ],
-  "skills": [],
-  "mcpServers": [],
-  "instructionFiles": [],
-  "envNames": [],
+  "skills": [
+    "my-notes",
+    "pdf"
+  ],
+  "skillSources": [
+    {
+      "name": "my-notes",
+      "folder": "~/.claude/skills",
+      "repo": null,
+      "path": null
+    },
+    {
+      "name": "pdf",
+      "folder": "~/.claude/skills",
+      "repo": "https://github.com/acme/skills",
+      "path": "skills/pdf"
+    }
+  ],
+  "mcpServers": [
+    {
+      "name": "database",
+      "command": "uvx",
+      "agents": [
+        "claude"
+      ]
+    },
+    {
+      "name": "github",
+      "command": "npx",
+      "agents": [
+        "claude",
+        "codex"
+      ]
+    }
+  ],
+  "instructionFiles": [
+    {
+      "name": "AGENTS.md",
+      "bytes": 2
+    },
+    {
+      "name": "CLAUDE.md",
+      "bytes": 2
+    }
+  ],
+  "envNames": [
+    "API_KEY",
+    "DATABASE_URL"
+  ],
   "safety": {
     "secretsIncluded": false,
     "envValuesIncluded": false,

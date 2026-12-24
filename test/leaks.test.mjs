@@ -39,7 +39,17 @@ function plantedSetup(t) {
     url: `https://user:${MARK}-url-${id}@example.test/mcp?key=${MARK}-query-${id}`,
     headers: { Authorization: `Bearer ${MARK}-header-${id}` },
   });
-  write(join(home, '.claude.json'), { oauthAccount: `${MARK}-oauth`, mcpServers: { claude: server('claude') } });
+  write(join(home, '.claude.json'), { oauthAccount: `${MARK}-oauth`, mcpServers: { claude: server('claude') }, projects: { [`/work/${MARK}-project-path`]: { mcpServers: { local: server('local') } } } });
+  write(join(home, '.codex', 'config.toml'), `[mcp_servers.codex]
+command = "npx demo --token ${MARK}-codex-command"
+args = ["--token", "${MARK}-codex-arg"]
+notes = """
+[mcp_servers.${MARK}-inside-a-string]
+"""
+[mcp_servers.codex.env]
+API_KEY = "${MARK}-codex-env"
+`);
+  write(join(home, '.agents', '.skill-lock.json'), { skills: { 'my-skill': { sourceType: 'git', sourceUrl: `https://user:${MARK}-lock@github.com/acme/skills.git?token=${MARK}-query`, skillPath: 'my-skill/SKILL.md' } } });
   write(join(home, '.cursor', 'mcp.json'), { mcpServers: { cursor: server('cursor') } });
   write(join(cwd, '.mcp.json'), { mcp_servers: { project: server('project') } });
   write(join(cwd, '.cursor', 'mcp.json'), `{ "mcpServers": "${MARK}-broken-json`);
@@ -65,7 +75,14 @@ test('scan keeps names and no planted secret', (t) => {
   const passport = scan({ home, cwd, runner });
   assertClean(passport, 'passport');
   assertClean(toMarkdown(passport), 'markdown');
-  assert.deepEqual(passport.mcpServers, ['claude', 'cursor', 'project'].map((name) => ({ name, command: 'npx' })));
+  assert.deepEqual(passport.mcpServers, [
+    { name: 'claude', command: 'npx', agents: ['claude'] },
+    { name: 'codex', command: 'npx', agents: ['codex'] },
+    { name: 'cursor', command: 'npx', agents: ['cursor'] },
+    { name: 'local', command: 'npx', agents: ['claude'] },
+    { name: 'project', command: 'npx', agents: ['claude'] },
+  ]);
+  assert.equal(passport.skillSources[0].repo, 'https://github.com/acme/skills');
   assert.deepEqual(passport.envNames, ['API_KEY', 'LAST', 'PRIVATE_KEY']);
   assert.deepEqual(passport.skills, ['my-skill']);
   assert.deepEqual(passport.instructionFiles.map((file) => file.name), ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.cursorrules']);
