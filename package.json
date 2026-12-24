@@ -2,16 +2,40 @@
   "bin": {
     "setup-passport": "src/cli.mjs"
   },
+  "bugs": "https://github.com/gfirecsgo/setup-passport/issues",
   "description": "Get your AI dev setup back after formatting your PC, without backing up secrets.",
   "engines": {
     "node": ">=18"
   },
+  "files": [
+    "src",
+    "README.pt-BR.md"
+  ],
+  "homepage": "https://github.com/gfirecsgo/setup-passport#readme",
+  "keywords": [
+    "setup",
+    "backup",
+    "restore",
+    "developer-tools",
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "cursor",
+    "mcp",
+    "skills",
+    "cli"
+  ],
   "license": "MIT",
   "name": "setup-passport",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gfirecsgo/setup-passport.git"
+  },
   "scripts": {
-    "scan": "node src/cli.mjs scan --out examples/setup-passport.example.json --md examples/setup-passport.example.md",
-    "test": "node --test"
+    "scan": "node src/cli.mjs scan --out examples/setup-passport.example.json --md examples/setup-passport.example.md --force",
+    "test": "node --test",
+    "prepublishOnly": "npm test"
   },
   "type": "module",
-  "version": "0.1.2"
+  "version": "0.2.0"
 }

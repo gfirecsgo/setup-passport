@@ -1,7 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir, arch, platform } from 'node:os';
-import { basename, join, relative } from 'node:path';
+import { join } from 'node:path';
+import { scanPersonalFiles, scanPlugins } from './claude.mjs';
+import { scanSkills } from './skills.mjs';
+import { mcpServersFromToml } from './toml.mjs';
 
 export const TOOLS = [
   ['git', ['--version']],
@@ -20,16 +23,15 @@ export const TOOLS = [
   ['blender', ['--version']],
 ];
 
-const INSTALL_HINTS = {
-  git: { win32: 'winget install --id Git.Git -e', darwin: 'brew install git', linux: 'sudo apt install git' },
-  node: { win32: 'winget install --id OpenJS.NodeJS.LTS -e', darwin: 'brew install node', linux: 'Install Node.js LTS from nodejs.org' },
-  docker: { win32: 'winget install --id Docker.DockerDesktop -e', darwin: 'brew install --cask docker', linux: 'Install Docker Engine from docs.docker.com' },
-  gh: { win32: 'winget install --id GitHub.cli -e', darwin: 'brew install gh', linux: 'Install GitHub CLI from cli.github.com' },
-  code: { win32: 'winget install --id Microsoft.VisualStudioCode -e', darwin: 'brew install --cask visual-studio-code', linux: 'Install VS Code from code.visualstudio.com' },
-};
+const VERSION = /(?:^|\s)v?(\d{1,4}(?:\.\d{1,5}){1,3}(?:\.windows\.\d+|-(?:alpha|beta|rc|canary|nightly|preview)(?:\.\d+)*)?)(?=$|[\s,()+.-])/;
 
+function firstLine(text) {
+  return String(text || '').split(/\r?\n/)[0].trim();
+}
+
+// Tools can print anything, including credentials, so only the number is kept.
 export function cleanVersion(text) {
-  return String(text || '').split(/\r?\n/)[0].trim().slice(0, 120);
+  return firstLine(text).match(VERSION)?.[1] ?? null;
 }
 
 export function detectTool(name, args, runner = execFileSync, targetPlatform = platform()) {
@@ -50,8 +52,8 @@ export function detectTool(name, args, runner = execFileSync, targetPlatform = p
           });
       return { name, found: true, version: cleanVersion(out) };
     } catch (error) {
-      const out = cleanVersion(error?.stdout || error?.stderr || '');
-      if (out && /version|\d+\.\d+/i.test(out)) return { name, found: true, version: out };
+      const out = firstLine(error?.stdout || error?.stderr);
+      if (/version|\d+\.\d+/i.test(out)) return { name, found: true, version: cleanVersion(out) };
     }
   }
   return { name, found: false, version: null };
@@ -59,18 +61,44 @@ export function detectTool(name, args, runner = execFileSync, targetPlatform = p
 
 export function envNamesFromText(text) {
   const names = new Set();
+  // While set, we are inside a multi-line value, where "ABC=" is data and not a name.
+  let valueEnd = null;
   for (const line of String(text).split(/\r?\n/)) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=/);
-    if (match) names.add(match[1]);
+    if (valueEnd) {
+      if (valueEnd.test(line)) valueEnd = null;
+      continue;
+    }
+    const match = line.match(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=\s*(.*)$/);
+    if (!match) continue;
+    names.add(match[1]);
+    valueEnd = multiLineValueEnd(match[2]);
   }
   return [...names].sort();
+}
+
+const CLOSING_QUOTE = { '"': /^(?:[^"\\]|\\.)*"/, "'": /'/, '`': /`/ };
+
+function multiLineValueEnd(value) {
+  const closing = CLOSING_QUOTE[value[0]];
+  if (closing) return closing.test(value.slice(1)) ? null : closing;
+  return /-----BEGIN /.test(value) && !/-----END /.test(value) ? /-----END / : null;
+}
+
+// Some configs put the arguments, or even credentials, in the command string.
+// Keep the program name only, or nothing when the program is not clear.
+function commandName(command) {
+  if (typeof command !== 'string') return null;
+  const isPathWithSpaces = /\s/.test(command) && existsSync(command);
+  const program = isPathWithSpaces ? command : command.trim().split(/\s+/)[0];
+  if (!isPathWithSpaces && !/^(?:[A-Za-z]:)?[\w.@+~${}%\\/-]+$/.test(program)) return null;
+  return program.split(/[\\/]/).pop() || null;
 }
 
 export function mcpServersFromConfig(config) {
   const servers = config?.mcpServers || config?.mcp_servers || {};
   return Object.entries(servers).sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => ({
     name,
-    command: value?.command ? basename(String(value.command)) : null,
+    command: commandName(value?.command),
   }));
 }
 
@@ -78,15 +106,40 @@ function readJsonIfExists(path) {
   try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; }
 }
 
-function listSkillNames(root) {
-  if (!existsSync(root)) return [];
-  try {
-    return readdirSync(root, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .filter((name) => !name.startsWith('.'))
-      .sort();
-  } catch { return []; }
+function readTextIfExists(path) {
+  try { return readFileSync(path, 'utf8'); } catch { return ''; }
+}
+
+// Claude Code keeps servers added to a single project under projects[path].mcpServers.
+// Their names are kept, but not the project paths.
+function claudeServers(config) {
+  const projects = Object.values(config?.projects ?? {});
+  return [config, ...projects].flatMap(mcpServersFromConfig);
+}
+
+function codexServers(text) {
+  return mcpServersFromToml(text).map(({ name, command }) => ({ name, command: commandName(command) }));
+}
+
+function scanMcpServers(cwd, home) {
+  const found = [
+    ['claude', claudeServers(readJsonIfExists(join(home, '.claude.json')))],
+    ['claude', mcpServersFromConfig(readJsonIfExists(join(cwd, '.mcp.json')))],
+    ['cursor', mcpServersFromConfig(readJsonIfExists(join(home, '.cursor', 'mcp.json')))],
+    ['cursor', mcpServersFromConfig(readJsonIfExists(join(cwd, '.cursor', 'mcp.json')))],
+    ['codex', codexServers(readTextIfExists(join(home, '.codex', 'config.toml')))],
+    ['codex', codexServers(readTextIfExists(join(cwd, '.codex', 'config.toml')))],
+  ];
+  const byName = new Map();
+  for (const [agent, servers] of found) {
+    for (const { name, command } of servers) {
+      const known = byName.get(name) ?? { name, command: null, agents: [] };
+      known.command ??= command;
+      if (!known.agents.includes(agent)) known.agents.push(agent);
+      byName.set(name, known);
+    }
+  }
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function instructionFiles(cwd) {
@@ -100,27 +153,7 @@ function instructionFiles(cwd) {
 
 export function scan({ cwd = process.cwd(), home = homedir(), runner } = {}) {
   const tools = TOOLS.map(([name, args]) => detectTool(name, args, runner));
-  const skillRoots = [
-    join(home, '.claude', 'skills'),
-    join(home, '.codex', 'skills'),
-    join(home, '.agents', 'skills'),
-    join(cwd, '.claude', 'skills'),
-    join(cwd, 'skills'),
-  ];
-  const skills = [...new Set(skillRoots.flatMap(listSkillNames))].sort();
-
-  const mcpPaths = [
-    join(home, '.claude.json'),
-    join(home, '.cursor', 'mcp.json'),
-    join(cwd, '.mcp.json'),
-    join(cwd, '.cursor', 'mcp.json'),
-  ];
-  const mcpByName = new Map();
-  for (const path of mcpPaths) {
-    const config = readJsonIfExists(path);
-    if (!config) continue;
-    for (const server of mcpServersFromConfig(config)) mcpByName.set(server.name, server);
-  }
+  const skillSources = scanSkills({ cwd, home, runner });
 
   const envExample = join(cwd, '.env.example');
   const envNames = existsSync(envExample) ? envNamesFromText(readFileSync(envExample, 'utf8')) : [];
@@ -130,9 +163,12 @@ export function scan({ cwd = process.cwd(), home = homedir(), runner } = {}) {
     generatedAt: new Date().toISOString(),
     system: { platform: platform(), arch: arch() },
     tools,
-    skills,
-    mcpServers: [...mcpByName.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    skills: skillSources.map((skill) => skill.name),
+    skillSources,
+    plugins: scanPlugins({ cwd, home }),
+    mcpServers: scanMcpServers(cwd, home),
     instructionFiles: instructionFiles(cwd),
+    personalFiles: scanPersonalFiles(home),
     envNames,
     safety: {
       secretsIncluded: false,
@@ -143,33 +179,73 @@ export function scan({ cwd = process.cwd(), home = homedir(), runner } = {}) {
   };
 }
 
+// Python answers to different names on each system, so any of them counts.
+const PYTHON_NAMES = ['python3', 'python', 'py'];
+
+function findTool(name, tools) {
+  const names = PYTHON_NAMES.includes(name) ? [name, ...PYTHON_NAMES] : [name];
+  return names.map((item) => tools.find((tool) => tool.name === item && tool.found)).find(Boolean);
+}
+
 export function compare(passport, current) {
-  const currentTools = new Map(current.tools.map((tool) => [tool.name, tool]));
   const installed = [];
   const missing = [];
   const different = [];
   for (const tool of passport.tools.filter((item) => item.found)) {
-    const now = currentTools.get(tool.name);
-    if (!now?.found) missing.push(tool.name);
-    else if (tool.version && now.version && tool.version !== now.version) different.push({ name: tool.name, before: tool.version, now: now.version });
+    const now = findTool(tool.name, current.tools);
+    if (!now) {
+      const alreadyListed = PYTHON_NAMES.includes(tool.name) && missing.some((name) => PYTHON_NAMES.includes(name));
+      if (!alreadyListed) missing.push(tool.name);
+      continue;
+    }
+    // Older passports saved the whole output line, so clean both sides.
+    const before = cleanVersion(tool.version);
+    const nowVersion = cleanVersion(now.version);
+    if (now.name === tool.name && before && nowVersion && before !== nowVersion) different.push({ name: tool.name, before, now: nowVersion });
     else installed.push(tool.name);
   }
-  const missingSkills = passport.skills.filter((name) => !current.skills.includes(name));
-  const missingMcp = passport.mcpServers.map((item) => item.name).filter((name) => !current.mcpServers.some((item) => item.name === name));
-  return { installed, missing, different, missingSkills, missingMcp };
+
+  const missingFrom = (before, now) => (before ?? []).filter((name) => !(now ?? []).includes(name));
+  const names = (list) => (list ?? []).map((item) => item.name);
+  return {
+    installed,
+    missing,
+    different,
+    missingSkills: missingFrom(passport.skills, current.skills),
+    missingPlugins: missingFrom(names(passport.plugins), names(current.plugins)),
+    missingMcp: missingServers(passport.mcpServers ?? [], current.mcpServers ?? []),
+    missingInstructionFiles: missingFrom(names(passport.instructionFiles), names(current.instructionFiles)),
+    missingPersonalFiles: missingFrom(passport.personalFiles, current.personalFiles),
+    missingEnvNames: missingFrom(passport.envNames, current.envNames),
+  };
 }
 
-export function restoreCommands(passport, current, targetPlatform = platform()) {
-  const result = compare(passport, current);
-  return result.missing.map((name) => ({
-    name,
-    command: INSTALL_HINTS[name]?.[targetPlatform] || `Install ${name} from its official site, then run setup-passport check again.`,
-  }));
+// The same server may be back in one agent and still missing in another.
+function missingServers(before, now) {
+  return before.flatMap((server) => {
+    const match = now.find((item) => item.name === server.name);
+    if (!match) return [server];
+    const agents = (server.agents ?? []).filter((agent) => !(match.agents ?? []).includes(agent));
+    return agents.length ? [{ ...server, agents }] : [];
+  });
+}
+
+export function isPassport(value) {
+  const named = (list) => list === undefined || (Array.isArray(list) && list.every((item) => typeof item?.name === 'string'));
+  const strings = (list) => list === undefined || (Array.isArray(list) && list.every((item) => typeof item === 'string'));
+  return Array.isArray(value?.tools)
+    && [value.tools, value.skillSources, value.plugins, value.mcpServers, value.instructionFiles].every(named)
+    && [value.skills, value.personalFiles, value.envNames].every(strings)
+    && (value.mcpServers ?? []).every((server) => strings(server.agents));
 }
 
 export function toMarkdown(passport) {
   const found = passport.tools.filter((tool) => tool.found);
   const missing = passport.tools.filter((tool) => !tool.found);
+  const sources = new Map((passport.skillSources ?? []).map((skill) => [skill.name, skill.repo]));
+  const files = passport.instructionFiles ?? [];
+  const plugins = passport.plugins ?? [];
+  const personal = passport.personalFiles ?? [];
   const lines = [
     '# SetupPassport',
     '',
@@ -186,11 +262,23 @@ export function toMarkdown(passport) {
     '',
     '## Skills',
     '',
-    ...(passport.skills.length ? passport.skills.map((name) => `- ${name}`) : ['- None found']),
+    ...(passport.skills.length ? passport.skills.map((name) => `- ${name}${sources.get(name) ? ` (${sources.get(name)})` : ''}`) : ['- None found']),
+    '',
+    '## Claude Code plugins',
+    '',
+    ...(plugins.length ? plugins.map((item) => `- ${item.name}${item.repo ? ` (${item.repo})` : ''}`) : ['- None found']),
     '',
     '## MCP servers',
     '',
-    ...(passport.mcpServers.length ? passport.mcpServers.map((item) => `- ${item.name}${item.command ? ` (${item.command})` : ''}`) : ['- None found']),
+    ...(passport.mcpServers.length ? passport.mcpServers.map((item) => `- ${item.name}${item.command ? ` (${item.command})` : ''}${item.agents?.length ? `: ${item.agents.join(', ')}` : ''}`) : ['- None found']),
+    '',
+    '## Instruction files',
+    '',
+    ...(files.length ? files.map((file) => `- ${file.name}`) : ['- None found']),
+    '',
+    '## Personal Claude Code files (names only, copy them yourself)',
+    '',
+    ...(personal.length ? personal.map((name) => `- ${name}`) : ['- None found']),
     '',
     '## Environment variable names',
     '',

@@ -4,7 +4,11 @@
 
 Formatted your PC? Get your AI dev setup back, without ever backing up a secret.
 
-SetupPassport creates a small, readable passport of your AI development environment: tools and versions, coding agents, skills, MCP server names, instruction files, and environment variable names. On a fresh machine, it shows what is missing and prints the install commands for you to review.
+![SetupPassport scanning an old PC, then listing on a new PC what is missing and how to get it back](docs/demo.gif)
+
+Most tools of this kind copy your config files and then try to filter the secrets out. SetupPassport never copies them. It writes down what you had, and on the new PC it shows how to get each item back.
+
+SetupPassport creates a small, readable passport of your AI development environment: tools and versions, coding agents, skills, Claude Code plugins, MCP server names, instruction files, and environment variable names. On a fresh machine, it shows what is missing and prints the install commands for you to review.
 
 It never stores passwords, tokens, cookies, environment values, or MCP arguments.
 
@@ -12,7 +16,9 @@ It never stores passwords, tokens, cookies, environment values, or MCP arguments
 
 AI development setups are easy to lose. You format a PC, switch machines, or help a teammate, and suddenly nobody remembers which agents, skills, MCP servers, editor tools, and environment variables made the old setup work.
 
-Backing up whole config folders is risky because they can contain secrets. SetupPassport records the shape of the setup, not the secrets inside it.
+Backing up whole config folders is risky because they can contain secrets, and a filter only removes the secrets it recognizes. SetupPassport records the shape of the setup, not the secrets inside it.
+
+The trade-off: it does not bring back the content of your files. If you need that, back them up separately and use the passport as the checklist.
 
 ## Quick start
 
@@ -27,24 +33,30 @@ This creates:
 - `setup-passport.json`
 - `setup-passport.md`
 
-On the new machine:
+Keep both files somewhere outside the PC, such as a private repository or a USB drive.
+
+On the new machine, install Node.js first (`winget install --id OpenJS.NodeJS.LTS -e` on Windows, `brew install node` on macOS, or [nodejs.org](https://nodejs.org)). Then, from your project folder:
 
 ```bash
 npx setup-passport check setup-passport.json
 npx setup-passport restore setup-passport.json --dry-run
 ```
 
-`check` shows installed tools, missing tools, different versions, missing skills, and missing MCP servers.
+`check` shows installed tools, missing tools, different versions, and missing skills, plugins, MCP servers, instruction files, personal Claude Code files, and variable names.
 
-`restore --dry-run` only prints suggested install commands. It installs nothing.
+`restore --dry-run` prints what to do for each missing item: install commands for tools, `git clone` for skills whose repository is known, `claude plugin` commands for plugins, and a list of the MCP servers to add again. It installs nothing.
+
+`scan` never replaces an existing passport unless you add `--force`, so running it on the new machine cannot erase the list of your old setup. Use `--out another-name.json` to keep both.
 
 ## What it records
 
 - Operating system and architecture
 - Tool names and versions, including Git, Node.js, npm, Python, Docker, GitHub CLI, VS Code, Cursor, Claude Code, Codex, Antigravity, and Blender when found
-- Skill folder names
-- MCP server names and command names only
+- Skill folder names, where they were installed, and the address of the Git repository they came from, without user, password, token, or URL parameters
+- Claude Code plugins that are turned on, and the address of the marketplace they came from, cleaned the same way
+- MCP server names, command names, and which agent uses them (Claude Code, Cursor, or Codex), including servers Claude Code keeps per project
 - Instruction file names and sizes, such as `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md`
+- Names of your personal Claude Code files: the global `CLAUDE.md`, subagents, and commands, never their content
 - Environment variable names from `.env.example`
 
 ## Safety
@@ -56,6 +68,8 @@ npx setup-passport restore setup-passport.json --dry-run
 - No MCP arguments or environment values
 - No automatic installation
 - No account, telemetry, or cloud upload
+
+Names are recorded as they are. If you used a secret as the name of a skill, a plugin, a file, an MCP server, or a variable, it would appear in the passport. The files are small and readable, so take a look before you share them.
 
 ## Status
 
