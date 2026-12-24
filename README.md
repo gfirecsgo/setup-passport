@@ -8,7 +8,7 @@ Formatted your PC? Get your AI dev setup back, without ever backing up a secret.
 
 Most tools of this kind copy your config files and then try to filter the secrets out. SetupPassport never copies them. It writes down what you had, and on the new PC it shows how to get each item back.
 
-SetupPassport creates a small, readable passport of your AI development environment: tools and versions, coding agents, skills, Claude Code plugins, MCP server names, instruction files, and environment variable names. On a fresh machine, it shows what is missing and prints the install commands for you to review.
+SetupPassport creates a small, readable passport of your AI development environment: tools and versions, coding agents, skills, plugins and extensions, MCP server names, instruction files, and environment variable names. On a fresh machine, it shows what is missing and prints the install commands for you to review.
 
 It never stores passwords, tokens, cookies, environment values, or MCP arguments.
 
@@ -42,22 +42,25 @@ npx setup-passport check setup-passport.json
 npx setup-passport restore setup-passport.json --dry-run
 ```
 
-`check` shows installed tools, missing tools, different versions, and missing skills, plugins, MCP servers, instruction files, personal Claude Code files, and variable names.
+`check` shows installed tools, missing tools, different versions, and missing skills, plugins, extensions, MCP servers, instruction files, personal files, and variable names.
 
-`restore --dry-run` prints what to do for each missing item: install commands for tools, `git clone` for skills whose repository is known, `claude plugin` commands for plugins, and a list of the MCP servers to add again. It installs nothing.
+`restore --dry-run` prints what to do for each missing item: install commands for tools, `git clone` for skills whose repository is known, `claude plugin` commands for plugins, `gemini extensions install` for extensions whose repository is known, and a list of the MCP servers to add again. It installs nothing.
 
 `scan` never replaces an existing passport unless you add `--force`, so running it on the new machine cannot erase the list of your old setup. Use `--out another-name.json` to keep both.
 
 ## What it records
 
 - Operating system and architecture
-- Tool names and versions, including Git, Node.js, npm, Python, Docker, GitHub CLI, VS Code, Cursor, Claude Code, Codex, Antigravity, and Blender when found
+- Tool names and versions, including Git, Node.js, npm, Python, Docker, GitHub CLI, VS Code, Cursor, Claude Code, Codex, Gemini CLI, Antigravity, and Blender when found
 - Skill folder names, where they were installed, and the address of the Git repository they came from, without user, password, token, or URL parameters
 - Claude Code plugins that are turned on, and the address of the marketplace they came from, cleaned the same way
-- MCP server names, command names, and which agent uses them (Claude Code, Cursor, or Codex), including servers Claude Code keeps per project
+- Gemini CLI extensions, with the address of their repository cleaned the same way, and the names of Antigravity plugins
+- MCP server names, command names, and which agent uses them (Claude Code, Cursor, Codex, Gemini CLI, or Antigravity), including servers Claude Code keeps per project
 - Instruction file names and sizes, such as `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md`
-- Names of your personal Claude Code files: the global `CLAUDE.md`, subagents, and commands, never their content
+- Names of the personal files you wrote for Claude Code, Codex, Gemini CLI, and Antigravity, such as the global `CLAUDE.md`, `AGENTS.md`, and `GEMINI.md`, agents, commands, prompts, and rules, never their content
 - Environment variable names from `.env.example`
+
+ChatGPT, Gemini, and Claude conversations are not recorded. They stay in your account, so sign in again on the new PC.
 
 ## Safety
 
@@ -69,7 +72,7 @@ npx setup-passport restore setup-passport.json --dry-run
 - No automatic installation
 - No account, telemetry, or cloud upload
 
-Names are recorded as they are. If you used a secret as the name of a skill, a plugin, a file, an MCP server, or a variable, it would appear in the passport. The files are small and readable, so take a look before you share them.
+Names are recorded as they are. If you used a secret as the name of a skill, a plugin, an extension, a file, an MCP server, or a variable, it would appear in the passport. The files are small and readable, so take a look before you share them.
 
 ## Status
 

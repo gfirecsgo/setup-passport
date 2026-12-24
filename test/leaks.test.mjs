@@ -61,6 +61,20 @@ API_KEY = "${MARK}-codex-env"
     extraKnownMarketplaces: { market: { source: { source: 'git', url: `https://u:${MARK}-market@github.com/acme/market.git` } } },
   });
   for (const name of ['CLAUDE.md', 'agents/reviewer.md', 'commands/deploy.md']) write(join(home, '.claude', name), `token: ${MARK}-personal`);
+  // Gemini CLI and Antigravity accept comments, which can hold secrets too.
+  write(join(home, '.gemini', 'settings.json'), `// ${MARK}-comment\n${JSON.stringify({ security: { auth: `${MARK}-gemini-auth` }, mcpServers: { gemini: server('gemini') } })}`);
+  write(join(home, '.gemini', 'config', 'mcp_config.json'), { mcpServers: { antigravity: server('antigravity') } });
+  write(join(cwd, '.gemini', 'settings.json'), `{ "mcpServers": { "${MARK}-broken-gemini": {}`);
+  write(join(home, '.gemini', 'oauth_creds.json'), { access_token: `${MARK}-gemini-oauth` });
+  const extensions = join(home, '.gemini', 'extensions');
+  write(join(extensions, 'ext', 'gemini-extension.json'), { name: `${MARK}-manifest`, mcpServers: { x: server('extension') } });
+  write(join(extensions, 'ext', '.gemini-extension-install.json'), { type: 'git', source: `https://user:${MARK}-ext@github.com/acme/ext.git?token=${MARK}` });
+  write(join(extensions, 'ext', '.env'), `KEY=${MARK}-extension-env\n`);
+  write(join(extensions, 'local', '.gemini-extension-install.json'), { type: 'link', source: `/home/me/${MARK}-folder` });
+  write(join(home, '.gemini', 'config', 'plugins', 'plug', 'plugin.json'), { name: 'plug', repository: `https://${MARK}@github.com/acme/plug` });
+  write(join(home, '.gemini', 'config', 'plugins', 'plug', 'mcp_config.json'), { mcpServers: { y: server('plugin') } });
+  for (const name of ['.gemini/GEMINI.md', '.gemini/commands/ask.toml', '.codex/AGENTS.md', '.codex/agents/helper.toml']) write(join(home, name), `token = "${MARK}-personal"`);
+  write(join(home, '.codex', 'auth.json'), { OPENAI_API_KEY: `${MARK}-codex-auth` });
   write(join(cwd, '.env'), `REAL_KEY=${MARK}-dotenv\n`);
   write(join(cwd, '.env.example'), `API_KEY=${MARK}-example\nPRIVATE_KEY="-----BEGIN KEY-----\n${MARK}=\n-----END KEY-----"\nLAST=1\n`);
   return { root, home, cwd };
@@ -82,14 +96,25 @@ test('scan keeps names and no planted secret', (t) => {
   assertClean(passport, 'passport');
   assertClean(toMarkdown(passport), 'markdown');
   assert.deepEqual(passport.mcpServers, [
+    { name: 'antigravity', command: 'npx', agents: ['antigravity'] },
     { name: 'claude', command: 'npx', agents: ['claude'] },
     { name: 'codex', command: 'npx', agents: ['codex'] },
     { name: 'cursor', command: 'npx', agents: ['cursor'] },
+    { name: 'gemini', command: 'npx', agents: ['gemini'] },
     { name: 'local', command: 'npx', agents: ['claude'] },
     { name: 'project', command: 'npx', agents: ['claude'] },
   ]);
   assert.deepEqual(passport.plugins, [{ name: 'tools@market', repo: 'https://github.com/acme/market' }]);
-  assert.deepEqual(passport.personalFiles, ['~/.claude/CLAUDE.md', '~/.claude/agents/reviewer.md', '~/.claude/commands/deploy.md']);
+  assert.deepEqual(passport.extensions, [
+    { name: 'ext', agent: 'gemini', repo: 'https://github.com/acme/ext' },
+    { name: 'local', agent: 'gemini', repo: null },
+    { name: 'plug', agent: 'antigravity', repo: null },
+  ]);
+  assert.deepEqual(passport.personalFiles, [
+    '~/.claude/CLAUDE.md', '~/.claude/agents/reviewer.md', '~/.claude/commands/deploy.md',
+    '~/.codex/AGENTS.md', '~/.codex/agents/helper.toml',
+    '~/.gemini/GEMINI.md', '~/.gemini/commands/ask.toml',
+  ]);
   assert.equal(passport.skillSources[0].repo, 'https://github.com/acme/skills');
   assert.deepEqual(passport.envNames, ['API_KEY', 'LAST', 'PRIVATE_KEY']);
   assert.deepEqual(passport.skills, ['my-skill']);
@@ -167,6 +192,11 @@ test('tool version keeps only the version number', () => {
 test('a failing tool is still found but its message is not recorded', () => {
   const runner = () => { throw Object.assign(new Error('failed'), { stderr: `cannot read version, token ${MARK}` }); };
   assert.deepEqual(detectTool('git', ['--version'], runner, 'linux'), { name: 'git', found: true, version: null });
+});
+
+test('a tool that is slow to answer is found, not missing', () => {
+  const runner = () => { throw Object.assign(new Error('timed out'), { code: 'ETIMEDOUT', stdout: '', stderr: '' }); };
+  assert.deepEqual(detectTool('gemini', ['--version'], runner, 'linux'), { name: 'gemini', found: true, version: null });
 });
 
 test('check hides text around versions saved by an older release', () => {

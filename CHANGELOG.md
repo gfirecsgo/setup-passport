@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- `scan` covers Gemini CLI: version, MCP servers, extensions, skills, and the names of your personal files.
+- `scan` covers the same for Antigravity CLI, which replaced Gemini CLI for personal Google accounts in June 2026.
+- `scan` records the names of your personal Codex files: the global `AGENTS.md`, custom agents, and prompts, never their content.
+- `restore` prints the install command for Gemini CLI and for each extension whose repository is known.
+- A tool that is slow to print its version is no longer reported as missing.
+
+Passports created by 0.1 and 0.2 still work with `check` and `restore`.
+
 ## 0.2.0
 
 First release on npm.

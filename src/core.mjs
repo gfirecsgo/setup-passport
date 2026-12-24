@@ -2,7 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir, arch, platform } from 'node:os';
 import { join } from 'node:path';
-import { scanPersonalFiles, scanPlugins } from './claude.mjs';
+import { scanPlugins } from './claude.mjs';
+import { scanExtensions } from './gemini.mjs';
+import { parseJsonc } from './jsonc.mjs';
+import { scanPersonalFiles } from './personal.mjs';
 import { scanSkills } from './skills.mjs';
 import { mcpServersFromToml } from './toml.mjs';
 
@@ -19,9 +22,13 @@ export const TOOLS = [
   ['cursor', ['--version']],
   ['claude', ['--version']],
   ['codex', ['--version']],
+  ['gemini', ['--version']],
   ['agy', ['--version']],
   ['blender', ['--version']],
 ];
+
+// Some agents take a few seconds to print their version the first time.
+const TOOL_TIMEOUT = 10000;
 
 const VERSION = /(?:^|\s)v?(\d{1,4}(?:\.\d{1,5}){1,3}(?:\.windows\.\d+|-(?:alpha|beta|rc|canary|nightly|preview)(?:\.\d+)*)?)(?=$|[\s,()+.-])/;
 
@@ -42,16 +49,17 @@ export function detectTool(name, args, runner = execFileSync, targetPlatform = p
       const out = isWindowsLauncher
         ? runner('cmd.exe', ['/d', '/s', '/c', `${candidate} ${args.join(' ')}`], {
             encoding: 'utf8',
-            timeout: 3000,
+            timeout: TOOL_TIMEOUT,
             stdio: ['ignore', 'pipe', 'pipe'],
           })
         : runner(candidate, args, {
             encoding: 'utf8',
-            timeout: 3000,
+            timeout: TOOL_TIMEOUT,
             stdio: ['ignore', 'pipe', 'pipe'],
           });
       return { name, found: true, version: cleanVersion(out) };
     } catch (error) {
+      if (error?.code === 'ETIMEDOUT') return { name, found: true, version: null };
       const out = firstLine(error?.stdout || error?.stderr);
       if (/version|\d+\.\d+/i.test(out)) return { name, found: true, version: cleanVersion(out) };
     }
@@ -121,6 +129,10 @@ function codexServers(text) {
   return mcpServersFromToml(text).map(({ name, command }) => ({ name, command: commandName(command) }));
 }
 
+function jsoncServers(path) {
+  return mcpServersFromConfig(parseJsonc(readTextIfExists(path)));
+}
+
 function scanMcpServers(cwd, home) {
   const found = [
     ['claude', claudeServers(readJsonIfExists(join(home, '.claude.json')))],
@@ -129,6 +141,10 @@ function scanMcpServers(cwd, home) {
     ['cursor', mcpServersFromConfig(readJsonIfExists(join(cwd, '.cursor', 'mcp.json')))],
     ['codex', codexServers(readTextIfExists(join(home, '.codex', 'config.toml')))],
     ['codex', codexServers(readTextIfExists(join(cwd, '.codex', 'config.toml')))],
+    ['gemini', jsoncServers(join(home, '.gemini', 'settings.json'))],
+    ['gemini', jsoncServers(join(cwd, '.gemini', 'settings.json'))],
+    ['antigravity', jsoncServers(join(home, '.gemini', 'config', 'mcp_config.json'))],
+    ['antigravity', jsoncServers(join(cwd, '.agents', 'mcp_config.json'))],
   ];
   const byName = new Map();
   for (const [agent, servers] of found) {
@@ -166,6 +182,7 @@ export function scan({ cwd = process.cwd(), home = homedir(), runner } = {}) {
     skills: skillSources.map((skill) => skill.name),
     skillSources,
     plugins: scanPlugins({ cwd, home }),
+    extensions: scanExtensions(home),
     mcpServers: scanMcpServers(cwd, home),
     instructionFiles: instructionFiles(cwd),
     personalFiles: scanPersonalFiles(home),
@@ -213,6 +230,9 @@ export function compare(passport, current) {
     different,
     missingSkills: missingFrom(passport.skills, current.skills),
     missingPlugins: missingFrom(names(passport.plugins), names(current.plugins)),
+    missingExtensions: (passport.extensions ?? []).filter((item) => (
+      !(current.extensions ?? []).some((now) => now.name === item.name && now.agent === item.agent)
+    )),
     missingMcp: missingServers(passport.mcpServers ?? [], current.mcpServers ?? []),
     missingInstructionFiles: missingFrom(names(passport.instructionFiles), names(current.instructionFiles)),
     missingPersonalFiles: missingFrom(passport.personalFiles, current.personalFiles),
@@ -234,7 +254,7 @@ export function isPassport(value) {
   const named = (list) => list === undefined || (Array.isArray(list) && list.every((item) => typeof item?.name === 'string'));
   const strings = (list) => list === undefined || (Array.isArray(list) && list.every((item) => typeof item === 'string'));
   return Array.isArray(value?.tools)
-    && [value.tools, value.skillSources, value.plugins, value.mcpServers, value.instructionFiles].every(named)
+    && [value.tools, value.skillSources, value.plugins, value.extensions, value.mcpServers, value.instructionFiles].every(named)
     && [value.skills, value.personalFiles, value.envNames].every(strings)
     && (value.mcpServers ?? []).every((server) => strings(server.agents));
 }
@@ -245,6 +265,7 @@ export function toMarkdown(passport) {
   const sources = new Map((passport.skillSources ?? []).map((skill) => [skill.name, skill.repo]));
   const files = passport.instructionFiles ?? [];
   const plugins = passport.plugins ?? [];
+  const extensions = passport.extensions ?? [];
   const personal = passport.personalFiles ?? [];
   const lines = [
     '# SetupPassport',
@@ -268,6 +289,10 @@ export function toMarkdown(passport) {
     '',
     ...(plugins.length ? plugins.map((item) => `- ${item.name}${item.repo ? ` (${item.repo})` : ''}`) : ['- None found']),
     '',
+    '## Gemini CLI extensions and Antigravity plugins',
+    '',
+    ...(extensions.length ? extensions.map((item) => `- ${item.name}${item.repo ? ` (${item.repo})` : ''}: ${item.agent}`) : ['- None found']),
+    '',
     '## MCP servers',
     '',
     ...(passport.mcpServers.length ? passport.mcpServers.map((item) => `- ${item.name}${item.command ? ` (${item.command})` : ''}${item.agents?.length ? `: ${item.agents.join(', ')}` : ''}`) : ['- None found']),
@@ -276,7 +301,7 @@ export function toMarkdown(passport) {
     '',
     ...(files.length ? files.map((file) => `- ${file.name}`) : ['- None found']),
     '',
-    '## Personal Claude Code files (names only, copy them yourself)',
+    '## Personal files (names only, copy them yourself)',
     '',
     ...(personal.length ? personal.map((name) => `- ${name}`) : ['- None found']),
     '',
