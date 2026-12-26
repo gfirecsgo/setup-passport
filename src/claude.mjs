@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanRepoUrl } from './skills.mjs';
 
@@ -40,24 +40,4 @@ export function scanPlugins({ cwd, home }) {
     .filter((id) => enabled[id] === true && parsePluginId(id))
     .sort()
     .map((id) => ({ name: id, repo: marketplaceRepo(marketplaces[parsePluginId(id).marketplace]) }));
-}
-
-function markdownFiles(folder, shown) {
-  let entries;
-  try { entries = readdirSync(folder, { withFileTypes: true }); } catch { return []; }
-  return entries.flatMap((entry) => {
-    if (entry.name.startsWith('.')) return [];
-    if (entry.isDirectory()) return markdownFiles(join(folder, entry.name), `${shown}/${entry.name}`);
-    return entry.name.endsWith('.md') ? [`${shown}/${entry.name}`] : [];
-  });
-}
-
-// Files the person wrote for Claude Code in their home. Names only, never the content.
-export function scanPersonalFiles(home) {
-  const root = join(home, '.claude');
-  return [
-    ...(existsSync(join(root, 'CLAUDE.md')) ? ['~/.claude/CLAUDE.md'] : []),
-    ...markdownFiles(join(root, 'agents'), '~/.claude/agents').sort(),
-    ...markdownFiles(join(root, 'commands'), '~/.claude/commands').sort(),
-  ];
 }

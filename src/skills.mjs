@@ -84,8 +84,12 @@ export function scanSkills({ cwd, home, runner = execFileSync }) {
   const roots = [
     ['~/.claude/skills', join(home, '.claude', 'skills'), homeLock],
     ['~/.codex/skills', join(home, '.codex', 'skills'), homeLock],
+    ['~/.gemini/skills', join(home, '.gemini', 'skills'), homeLock],
+    ['~/.gemini/config/skills', join(home, '.gemini', 'config', 'skills'), homeLock],
+    ['~/.gemini/antigravity-cli/skills', join(home, '.gemini', 'antigravity-cli', 'skills'), homeLock],
     ['~/.agents/skills', join(home, '.agents', 'skills'), homeLock],
     ['.claude/skills', join(cwd, '.claude', 'skills'), projectLock],
+    ['.gemini/skills', join(cwd, '.gemini', 'skills'), projectLock],
     ['.agents/skills', join(cwd, '.agents', 'skills'), projectLock],
     ['skills', join(cwd, 'skills'), projectLock],
   ];

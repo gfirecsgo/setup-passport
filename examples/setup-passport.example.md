@@ -10,6 +10,7 @@ System: linux x64
 - npm: 11.6.0
 - claude: 2.1.356
 - codex: 0.180.0
+- gemini: 0.74.1
 
 ## Tools not found
 
@@ -31,19 +32,25 @@ System: linux x64
 
 - formatter@acme-tools (https://github.com/acme/claude-plugins)
 
+## Gemini CLI extensions and Antigravity plugins
+
+- docs-helper (https://github.com/acme/docs-helper): gemini
+
 ## MCP servers
 
 - database (uvx): claude
-- github (npx): claude, codex
+- github (npx): claude, codex, gemini
 
 ## Instruction files
 
 - AGENTS.md
 
-## Personal Claude Code files (names only, copy them yourself)
+## Personal files (names only, copy them yourself)
 
 - ~/.claude/CLAUDE.md
 - ~/.claude/agents/reviewer.md
+- ~/.codex/AGENTS.md
+- ~/.gemini/GEMINI.md
 
 ## Environment variable names
 

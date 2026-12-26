@@ -21,6 +21,8 @@
     "claude-code",
     "codex",
     "cursor",
+    "gemini-cli",
+    "antigravity",
     "mcp",
     "skills",
     "cli"
@@ -37,5 +39,5 @@
     "prepublishOnly": "npm test"
   },
   "type": "module",
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

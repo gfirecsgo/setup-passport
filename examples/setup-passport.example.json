@@ -67,6 +67,11 @@
       "version": "0.180.0"
     },
     {
+      "name": "gemini",
+      "found": true,
+      "version": "0.74.1"
+    },
+    {
       "name": "agy",
       "found": false,
       "version": null
@@ -94,6 +99,13 @@
       "repo": "https://github.com/acme/claude-plugins"
     }
   ],
+  "extensions": [
+    {
+      "name": "docs-helper",
+      "agent": "gemini",
+      "repo": "https://github.com/acme/docs-helper"
+    }
+  ],
   "mcpServers": [
     {
       "name": "database",
@@ -107,7 +119,8 @@
       "command": "npx",
       "agents": [
         "claude",
-        "codex"
+        "codex",
+        "gemini"
       ]
     }
   ],
@@ -119,7 +132,9 @@
   ],
   "personalFiles": [
     "~/.claude/CLAUDE.md",
-    "~/.claude/agents/reviewer.md"
+    "~/.claude/agents/reviewer.md",
+    "~/.codex/AGENTS.md",
+    "~/.gemini/GEMINI.md"
   ],
   "envNames": [
     "API_KEY"
